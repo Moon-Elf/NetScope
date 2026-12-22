@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -5,6 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.device import Device, DeviceStatus
+from app.models.status_history import StatusHistory
 
 
 class DeviceRepository:
@@ -73,6 +75,41 @@ class DeviceRepository:
             select(Device.status, func.count(Device.id)).group_by(Device.status)
         )
         return {status: count for status, count in rows}
+
+    def get_monitoring_devices(self, session: Session) -> list[Device]:
+        statement = select(Device).order_by(Device.id)
+        return list(session.scalars(statement))
+
+    def record_status_observation(
+        self,
+        session: Session,
+        *,
+        device: Device,
+        status: DeviceStatus,
+        consecutive_failures: int,
+        latency_ms: float | None,
+        checked_at: datetime,
+        detection_method: str | None,
+        failure_reason: str | None,
+    ) -> tuple[StatusHistory, bool]:
+        status_changed = device.status != status
+        device.status = status
+        device.consecutive_failures = consecutive_failures
+        if latency_ms is not None:
+            device.last_seen = checked_at
+
+        observation = StatusHistory(
+            device_id=device.id,
+            status=status,
+            latency_ms=latency_ms,
+            checked_at=checked_at,
+            detection_method=detection_method,
+            failure_reason=failure_reason,
+            status_changed=status_changed,
+        )
+        session.add(observation)
+        session.flush()
+        return observation, status_changed
 
 
 device_repository = DeviceRepository()

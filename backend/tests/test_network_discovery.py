@@ -223,13 +223,16 @@ class BlockingDiscoveryService(DiscoveryService):
 
 @pytest.fixture
 def immediate_scan_client(
-    test_engine, session_factory: sessionmaker[Session]
+    test_engine,
+    session_factory: sessionmaker[Session],
+    monitoring_settings,
 ):
     with TestClient(
         create_app(
             test_engine,
             session_factory,
             discovery_service=ImmediateDiscoveryService(),
+            monitoring_settings=monitoring_settings,
         )
     ) as test_client:
         yield test_client
@@ -280,7 +283,7 @@ def test_discovery_api_rejects_unsupported_cidr(client: TestClient) -> None:
 
 
 def test_scan_cancellation_and_concurrent_scan_protection(
-    test_engine, session_factory: sessionmaker[Session]
+    test_engine, session_factory: sessionmaker[Session], monitoring_settings
 ) -> None:
     blocking_discovery = BlockingDiscoveryService()
     with TestClient(
@@ -288,6 +291,7 @@ def test_scan_cancellation_and_concurrent_scan_protection(
             test_engine,
             session_factory,
             discovery_service=blocking_discovery,
+            monitoring_settings=monitoring_settings,
         )
     ) as scan_client:
         started = scan_client.post(

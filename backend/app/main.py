@@ -10,7 +10,9 @@ from app.api.routes.dashboard import router as dashboard_router
 from app.api.routes.devices import router as devices_router
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.health import router as health_router
+from app.api.routes.monitoring import router as monitoring_router
 from app.api.routes.network import router as network_router
+from app.api.routes.settings import router as settings_router
 from app.core.config import settings
 from app.core.database import (
     SessionLocal,
@@ -19,8 +21,14 @@ from app.core.database import (
     initialize_database,
 )
 from app.models import Device  # noqa: F401
+from app.schemas.monitoring import MonitoringSettingsUpdate
 from app.services.device_service import DeviceNotFoundError, DuplicateDeviceError
 from app.services.discovery_service import DiscoveryService
+from app.services.monitoring_service import (
+    MonitoringDateRangeError,
+    MonitoringService,
+)
+from app.services.monitoring_worker import MonitoringWorker
 from app.services.scan_service import (
     ActiveScanError,
     ScanNotActiveError,
@@ -33,6 +41,7 @@ def create_app(
     database_engine: Engine = engine,
     session_factory: sessionmaker[Session] | None = None,
     discovery_service: DiscoveryService | None = None,
+    monitoring_settings: MonitoringSettingsUpdate | None = None,
 ) -> FastAPI:
     app_session_factory = session_factory or (
         SessionLocal
@@ -50,14 +59,30 @@ def create_app(
             tcp_ports=tuple(settings.discovery_tcp_ports),
         ),
     )
+    monitor_configuration = monitoring_settings or MonitoringSettingsUpdate(
+        monitoring_enabled=settings.monitoring_enabled,
+        monitoring_interval_seconds=settings.monitoring_interval_seconds,
+        monitoring_timeout_seconds=settings.monitoring_timeout_seconds,
+        maximum_concurrent_checks=settings.maximum_concurrent_checks,
+        consecutive_failures_before_offline=settings.consecutive_failures_before_offline,
+    )
+    monitoring_service = MonitoringService(
+        app_session_factory,
+        default_settings=monitor_configuration,
+        tcp_ports=tuple(settings.discovery_tcp_ports),
+    )
+    monitoring_worker = MonitoringWorker(monitoring_service)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         initialize_database(database_engine)
         scan_service.recover_interrupted_scans()
+        monitoring_service.initialize_settings()
+        monitoring_worker.start()
         try:
             yield
         finally:
+            await monitoring_worker.stop()
             await scan_service.shutdown()
 
     application = FastAPI(
@@ -67,6 +92,8 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.scan_service = scan_service
+    application.state.monitoring_service = monitoring_service
+    application.state.monitoring_worker = monitoring_worker
 
     if app_session_factory is not SessionLocal:
         def get_app_db():
@@ -111,9 +138,17 @@ def create_app(
     async def scan_not_active(_: Request, error: ScanNotActiveError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(error)})
 
+    @application.exception_handler(MonitoringDateRangeError)
+    async def invalid_monitoring_range(
+        _: Request, error: MonitoringDateRangeError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(error)})
+
     application.include_router(health_router)
     application.include_router(network_router)
     application.include_router(discovery_router)
+    application.include_router(monitoring_router)
+    application.include_router(settings_router)
     application.include_router(devices_router)
     application.include_router(dashboard_router)
     return application

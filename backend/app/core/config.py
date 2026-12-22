@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     discovery_timeout_seconds: float = Field(default=0.75, gt=0, le=5)
     discovery_max_concurrency: int = Field(default=24, ge=1, le=128)
     discovery_tcp_ports: list[int] = Field(default_factory=lambda: [22, 80, 443])
+    monitoring_enabled: bool = False
+    monitoring_interval_seconds: int = Field(default=60, ge=5, le=3600)
+    monitoring_timeout_seconds: float = Field(default=0.75, ge=0.05, le=5)
+    maximum_concurrent_checks: int = Field(default=24, ge=1, le=128)
+    consecutive_failures_before_offline: int = Field(default=3, ge=1, le=10)
 
     @field_validator("discovery_tcp_ports")
     @classmethod

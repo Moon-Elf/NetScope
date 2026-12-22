@@ -14,8 +14,16 @@ from app.schemas.discovery import (
     ScanRequest,
     ScanSessionResponse,
 )
+from app.schemas.monitoring import (
+    AvailabilityReport,
+    MonitoringSettingsResponse,
+    MonitoringSettingsUpdate,
+    MonitoringStatusResponse,
+    StatusHistoryResponse,
+)
 
 __all__ = [
+    "AvailabilityReport",
     "DashboardSummary",
     "DeviceCreate",
     "DeviceListResponse",
@@ -23,7 +31,11 @@ __all__ = [
     "DeviceUpdate",
     "DiscoveryResultResponse",
     "DiscoveryStatusResponse",
+    "MonitoringSettingsResponse",
+    "MonitoringSettingsUpdate",
+    "MonitoringStatusResponse",
     "ScanHistoryResponse",
     "ScanRequest",
     "ScanSessionResponse",
+    "StatusHistoryResponse",
 ]

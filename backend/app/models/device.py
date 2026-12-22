@@ -1,12 +1,16 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Enum, Index, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, Enum, Index, Integer, String, Uuid, text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.core.utc import UTCDateTime, utc_now
+
+if TYPE_CHECKING:
+    from app.models.status_history import StatusHistory
 
 
 class DeviceStatus(str, enum.Enum):
@@ -35,6 +39,10 @@ class Device(Base):
             "'workstation', 'printer', 'mobile', 'iot', 'other')",
             name="ck_devices_device_type",
         ),
+        CheckConstraint(
+            "consecutive_failures >= 0",
+            name="ck_devices_consecutive_failures",
+        ),
         Index("ix_devices_status_last_seen", "status", "last_seen"),
     )
 
@@ -62,6 +70,9 @@ class Device(Base):
         nullable=False,
         default=DeviceStatus.UNKNOWN,
     )
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     first_seen: Mapped[datetime] = mapped_column(
         UTCDateTime(), nullable=False, default=utc_now
     )
@@ -73,4 +84,7 @@ class Device(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), nullable=False, default=utc_now, onupdate=utc_now
+    )
+    status_history: Mapped[list["StatusHistory"]] = relationship(
+        back_populates="device", cascade="all, delete-orphan"
     )
