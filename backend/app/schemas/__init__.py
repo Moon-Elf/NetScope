@@ -7,6 +7,13 @@ from app.schemas.device import (
     DeviceResponse,
     DeviceUpdate,
 )
+from app.schemas.discovery import (
+    DiscoveryResultResponse,
+    DiscoveryStatusResponse,
+    ScanHistoryResponse,
+    ScanRequest,
+    ScanSessionResponse,
+)
 
 __all__ = [
     "DashboardSummary",
@@ -14,4 +21,9 @@ __all__ = [
     "DeviceListResponse",
     "DeviceResponse",
     "DeviceUpdate",
+    "DiscoveryResultResponse",
+    "DiscoveryStatusResponse",
+    "ScanHistoryResponse",
+    "ScanRequest",
+    "ScanSessionResponse",
 ]

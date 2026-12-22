@@ -1,3 +1,4 @@
+from datetime import datetime
 from math import ceil
 from typing import Any
 from uuid import UUID
@@ -53,6 +54,65 @@ class DeviceService:
             if self.repository.get_by_ip(session, ip_address) is not None:
                 raise DuplicateDeviceError(ip_address) from error
             raise
+        return device
+
+    def record_discovery(
+        self,
+        session: Session,
+        *,
+        ip_address: str,
+        mac_address: str | None,
+        hostname: str | None,
+        discovered_at: datetime,
+    ) -> Device:
+        existing = self.repository.get_by_ip(session, ip_address)
+        if existing is not None:
+            return self._update_discovered_device(
+                session, existing, mac_address, hostname, discovered_at
+            )
+
+        device = Device(
+            ip_address=ip_address,
+            mac_address=mac_address,
+            hostname=hostname,
+            device_type=DeviceType.UNKNOWN.value,
+            status=DeviceStatus.ONLINE,
+            first_seen=discovered_at,
+            last_seen=discovered_at,
+            created_at=discovered_at,
+            updated_at=discovered_at,
+        )
+        try:
+            self.repository.create(session, device)
+            session.commit()
+            return device
+        except IntegrityError:
+            session.rollback()
+            existing = self.repository.get_by_ip(session, ip_address)
+            if existing is None:
+                raise
+            return self._update_discovered_device(
+                session, existing, mac_address, hostname, discovered_at
+            )
+
+    def _update_discovered_device(
+        self,
+        session: Session,
+        device: Device,
+        mac_address: str | None,
+        hostname: str | None,
+        discovered_at: datetime,
+    ) -> Device:
+        values: dict[str, Any] = {
+            "status": DeviceStatus.ONLINE,
+            "last_seen": discovered_at,
+        }
+        if device.mac_address is None and mac_address is not None:
+            values["mac_address"] = mac_address
+        if device.hostname is None and hostname is not None:
+            values["hostname"] = hostname
+        self.repository.update(session, device, values)
+        session.commit()
         return device
 
     def get_device(self, session: Session, device_id: UUID) -> Device:
