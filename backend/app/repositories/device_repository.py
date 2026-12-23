@@ -80,6 +80,10 @@ class DeviceRepository:
         statement = select(Device).order_by(Device.id)
         return list(session.scalars(statement))
 
+    def get_all_for_topology(self, session: Session) -> list[Device]:
+        statement = select(Device).order_by(Device.ip_address, Device.id)
+        return list(session.scalars(statement))
+
     def record_status_observation(
         self,
         session: Session,

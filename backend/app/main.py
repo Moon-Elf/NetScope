@@ -35,6 +35,10 @@ from app.services.scan_service import (
     ScanNotFoundError,
     ScanService,
 )
+from app.services.topology_service import (
+    TopologyFilterError,
+    TopologyService,
+)
 
 
 def create_app(
@@ -72,6 +76,7 @@ def create_app(
         tcp_ports=tuple(settings.discovery_tcp_ports),
     )
     monitoring_worker = MonitoringWorker(monitoring_service)
+    topology_service = TopologyService(app_session_factory)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -94,6 +99,7 @@ def create_app(
     application.state.scan_service = scan_service
     application.state.monitoring_service = monitoring_service
     application.state.monitoring_worker = monitoring_worker
+    application.state.topology_service = topology_service
 
     if app_session_factory is not SessionLocal:
         def get_app_db():
@@ -141,6 +147,12 @@ def create_app(
     @application.exception_handler(MonitoringDateRangeError)
     async def invalid_monitoring_range(
         _: Request, error: MonitoringDateRangeError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(error)})
+
+    @application.exception_handler(TopologyFilterError)
+    async def invalid_topology_filter(
+        _: Request, error: TopologyFilterError
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 

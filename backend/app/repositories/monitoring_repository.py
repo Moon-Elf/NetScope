@@ -21,6 +21,29 @@ class AvailabilityAggregate:
 
 
 class MonitoringRepository:
+    def get_latest_latency_by_device(
+        self, session: Session
+    ) -> dict[UUID, float]:
+        statement = (
+            select(StatusHistory.device_id, func.max(StatusHistory.checked_at))
+            .where(StatusHistory.latency_ms.is_not(None))
+            .group_by(StatusHistory.device_id)
+        )
+        latest: dict[UUID, float] = {}
+        for device_id, checked_at in session.execute(statement):
+            observation = session.scalar(
+                select(StatusHistory)
+                .where(
+                    StatusHistory.device_id == device_id,
+                    StatusHistory.checked_at == checked_at,
+                    StatusHistory.latency_ms.is_not(None),
+                )
+                .order_by(StatusHistory.id.desc())
+                .limit(1)
+            )
+            if observation is not None:
+                latest[device_id] = float(observation.latency_ms)
+        return latest
     def get_settings(self, session: Session) -> MonitoringSettingsRecord | None:
         return session.get(MonitoringSettingsRecord, 1)
 

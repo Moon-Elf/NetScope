@@ -21,6 +21,7 @@ from app.schemas.monitoring import (
     MonitoringStatusResponse,
     StatusHistoryResponse,
 )
+from app.schemas.topology import TopologyResponse
 
 __all__ = [
     "AvailabilityReport",
@@ -38,4 +39,5 @@ __all__ = [
     "ScanRequest",
     "ScanSessionResponse",
     "StatusHistoryResponse",
+    "TopologyResponse",
 ]

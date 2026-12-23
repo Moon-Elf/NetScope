@@ -8,6 +8,7 @@ class NetworkInterfaceResponse(BaseModel):
     cidr: str | None
     is_up: bool | None
     mac_address: str | None
+    default_gateway: str | None = None
     source: str = "local_machine"
 
 
